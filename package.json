@@ -1,0 +1,12 @@
+{
+  "name": "amara-red-team-platform",
+  "version": "1.0.0",
+  "description": "AMARA: Adaptive Multi-Agent Red-team Architecture — Research Dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

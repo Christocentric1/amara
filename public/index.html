@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AMARA — Adaptive Multi-Agent Red-team Architecture</title>
+  <meta name="description" content="AMARA: Autonomous AI-Powered Red Teaming Research Platform. Multi-tenant adaptive multi-agent architectures for vulnerability detection and adversarial emulation.">
+  <meta name="author" content="Frank Abanum Gomenti">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0f1a;--surface:#111827;--surface2:#1a2332;--border:#1e293b;--border-light:#334155;
+  --text:#e2e8f0;--text-muted:#94a3b8;--text-dim:#64748b;
+  --accent:#14b8a6;--accent-glow:rgba(20,184,166,0.15);
+  --amber:#f59e0b;--red:#ef4444;--green:#22c55e;--blue:#3b82f6;
+  --font-body:'DM Sans',system-ui,sans-serif;--font-mono:'JetBrains Mono',monospace;
+  --radius:10px;--radius-sm:6px;
+}
+html{font-size:15px}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ===== LOGIN SCREEN ===== */
+.login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem;position:relative;overflow:hidden}
+.login-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 20%,rgba(20,184,166,0.08),transparent 60%),radial-gradient(ellipse at 70% 80%,rgba(59,130,246,0.05),transparent 50%)}
+.login-card{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:2.5rem;width:100%;max-width:420px;z-index:1}
+.login-logo{display:flex;align-items:center;gap:12px;margin-bottom:2rem}
+.login-logo-icon{width:44px;height:44px;background:linear-gradient(135deg,var(--accent),#0d9488);border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;font-size:22px;color:#0a0f1a}
+.login-logo h1{font-family:var(--font-mono);font-size:1.3rem;letter-spacing:3px}
+.login-logo span{display:block;font-size:0.68rem;color:var(--text-dim);letter-spacing:0.3px;margin-top:-1px}
+.login-field{margin-bottom:1rem}
+.login-field label{display:block;font-size:0.75rem;font-weight:600;color:var(--text-dim);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px}
+.login-field input,.login-field select{width:100%;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font-body);font-size:0.88rem;outline:none;transition:border-color 0.2s}
+.login-field input:focus,.login-field select:focus{border-color:var(--accent)}
+.login-field select{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.login-btn{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),#0d9488);border:none;border-radius:var(--radius-sm);color:#0a0f1a;font-family:var(--font-body);font-size:0.9rem;font-weight:700;cursor:pointer;margin-top:0.5rem;transition:opacity 0.2s}
+.login-btn:hover{opacity:0.9}
+.login-footer{text-align:center;margin-top:1.5rem;font-size:0.72rem;color:var(--text-dim)}
+
+/* ===== APP SHELL ===== */
+.app{display:none}
+.app.visible{display:block}
+.login-screen.hidden{display:none}
+
+/* ===== TOP HEADER ===== */
+.top-header{position:sticky;top:0;z-index:100;background:rgba(10,15,26,0.88);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between}
+.logo-area{display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),#0d9488);border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;font-size:16px;color:#0a0f1a}
+.logo-text h1{font-family:var(--font-mono);font-size:1rem;font-weight:700;letter-spacing:2px}
+.logo-text span{font-size:0.62rem;color:var(--text-dim);display:block;margin-top:-1px}
+.header-right{display:flex;align-items:center;gap:1rem}
+
+/* Tenant Selector */
+.tenant-selector{display:flex;align-items:center;gap:8px;padding:5px 12px;background:var(--surface);border:1px solid var(--border);border-radius:20px;cursor:pointer;font-size:0.75rem;font-family:var(--font-mono);color:var(--text-muted);position:relative}
+.tenant-selector .org-dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.tenant-selector:hover{border-color:var(--border-light)}
+.tenant-dropdown{position:absolute;top:100%;right:0;margin-top:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-width:220px;padding:6px;display:none;z-index:200;box-shadow:0 10px 30px rgba(0,0,0,0.4)}
+.tenant-dropdown.show{display:block}
+.tenant-option{padding:8px 12px;border-radius:var(--radius-sm);font-size:0.78rem;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--text-muted);transition:background 0.15s}
+.tenant-option:hover{background:var(--surface2)}
+.tenant-option.active{color:var(--accent);background:var(--accent-glow)}
+.tenant-option .t-dot{width:6px;height:6px;border-radius:50%}
+
+.status-chip{display:flex;align-items:center;gap:6px;font-size:0.72rem;font-family:var(--font-mono);padding:5px 12px;border-radius:20px;background:var(--surface);border:1px solid var(--border);color:var(--text-muted)}
+.status-chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:0.4}}
+.status-chip.amber .dot{background:var(--amber)}
+
+.logout-btn{background:none;border:1px solid var(--border);color:var(--text-dim);font-size:0.72rem;padding:5px 12px;border-radius:20px;cursor:pointer;font-family:var(--font-mono);transition:all 0.2s}
+.logout-btn:hover{border-color:var(--red);color:var(--red)}
+
+/* ===== NAV BAR ===== */
+.nav-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;gap:0;overflow-x:auto}
+.nav-tab{padding:13px 18px;font-size:0.8rem;font-weight:500;color:var(--text-dim);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;white-space:nowrap;display:flex;align-items:center;gap:7px;user-select:none}
+.nav-tab:hover{color:var(--text-muted)}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.nav-tab svg{width:15px;height:15px;opacity:0.7}
+.nav-tab.active svg{opacity:1}
+
+/* ===== MAIN ===== */
+.main-content{max-width:1280px;margin:0 auto;padding:1.5rem 2rem 3rem}
+.page{display:none}.page.active{display:block;animation:fadeIn 0.25s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.page-title{font-size:1.3rem;font-weight:700;margin-bottom:0.2rem}
+.page-subtitle{color:var(--text-dim);font-size:0.82rem;margin-bottom:1.4rem}
+
+/* ===== CARDS & GRID ===== */
+.grid{display:grid;gap:1rem}.grid-2{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:repeat(3,1fr)}.grid-4{grid-template-columns:repeat(4,1fr)}.grid-5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:900px){.grid-2,.grid-3,.grid-4,.grid-5{grid-template-columns:1fr}.top-header{padding:0 1rem}.nav-bar{padding:0 1rem}.main-content{padding:1rem}.header-right .status-chip{display:none}}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem;transition:border-color 0.2s}
+.card:hover{border-color:var(--border-light)}
+.card-label{font-size:0.66rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-dim);margin-bottom:0.4rem;font-weight:600}
+.card-value{font-size:1.4rem;font-weight:700;font-family:var(--font-mono)}
+.card-hint{font-size:0.72rem;color:var(--text-muted);margin-top:3px}
+
+.text-accent{color:var(--accent)}.text-amber{color:var(--amber)}.text-red{color:var(--red)}.text-green{color:var(--green)}.text-blue{color:var(--blue)}
+
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:0.68rem;font-weight:600;padding:3px 9px;border-radius:20px;font-family:var(--font-mono)}
+.badge-green{background:rgba(34,197,94,0.12);color:#4ade80}.badge-amber{background:rgba(245,158,11,0.12);color:#fbbf24}.badge-red{background:rgba(239,68,68,0.12);color:#f87171}.badge-blue{background:rgba(59,130,246,0.12);color:#60a5fa}.badge-gray{background:rgba(148,163,184,0.1);color:#94a3b8}
+
+/* ===== TIMELINE ===== */
+.timeline{display:flex;flex-direction:column}
+.timeline-item{display:flex;align-items:flex-start;gap:12px;padding:9px 0;border-left:2px solid var(--border);padding-left:16px;position:relative}
+.timeline-item::before{content:'';position:absolute;left:-5px;top:13px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.timeline-item.policy::before{background:var(--red)}.timeline-item.decision::before{background:var(--amber)}.timeline-item.reasoning::before{background:var(--blue)}
+.timeline-time{font-family:var(--font-mono);font-size:0.7rem;color:var(--text-dim);min-width:40px;flex-shrink:0}
+.timeline-text{font-size:0.8rem;color:var(--text-muted);line-height:1.4}
+.timeline-tag{font-size:0.6rem;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);margin-bottom:1px}
+
+/* ===== AGENT CARDS ===== */
+.agent-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem;display:flex;flex-direction:column;gap:0.6rem}
+.agent-header{display:flex;justify-content:space-between;align-items:center}
+.agent-name{font-weight:600;font-size:0.88rem}
+.agent-goal{font-size:0.76rem;color:var(--text-muted);line-height:1.35}
+.agent-queue{list-style:none;display:flex;flex-direction:column;gap:3px}
+.agent-queue li{font-size:0.72rem;color:var(--text-dim);padding:4px 8px;background:var(--surface2);border-radius:var(--radius-sm);font-family:var(--font-mono)}
+.agent-queue li::before{content:'→ ';color:var(--accent)}
+.agent-rejected{font-size:0.7rem;color:var(--red);opacity:0.7;padding-left:4px}
+.agent-rejected::before{content:'✕ '}
+
+.progress-bar{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;background:var(--accent);transition:width 0.8s}
+.progress-fill.amber{background:var(--amber)}.progress-fill.red{background:var(--red)}
+
+/* ===== TECH TABLE ===== */
+.tech-table{width:100%;border-collapse:collapse}
+.tech-table th{text-align:left;font-size:0.66rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-dim);padding:9px 10px;border-bottom:1px solid var(--border);font-weight:600}
+.tech-table td{padding:10px;font-size:0.8rem;border-bottom:1px solid var(--border);color:var(--text-muted)}
+.tech-table tr:last-child td{border-bottom:none}
+.tech-id{font-family:var(--font-mono);font-weight:600;color:var(--accent);font-size:0.76rem}
+
+.detect-bar{display:flex;align-items:center;gap:8px}
+.detect-bar-track{flex:1;height:4px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.detect-bar-fill{height:100%;border-radius:3px}
+.detect-bar-value{font-family:var(--font-mono);font-size:0.7rem;min-width:30px;text-align:right}
+
+/* ===== GOVERNANCE ===== */
+.gov-blocked{display:flex;flex-direction:column;gap:0.5rem}
+.gov-blocked-item{background:var(--surface2);border-radius:var(--radius-sm);padding:0.75rem 1rem;border-left:3px solid var(--red)}
+.gov-blocked-item.pending{border-left-color:var(--amber)}
+.gov-blocked-title{font-size:0.8rem;font-weight:500;margin-bottom:2px}
+.gov-blocked-reason{font-size:0.7rem;color:var(--text-dim)}
+.gov-blocked-meta{display:flex;gap:10px;margin-top:5px;font-size:0.66rem;font-family:var(--font-mono);color:var(--text-dim)}
+
+.constraint-list{display:flex;flex-direction:column;gap:4px}
+.constraint-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:0.8rem}
+.constraint-row:last-child{border-bottom:none}
+.constraint-label{color:var(--text-muted)}
+.constraint-value{font-family:var(--font-mono);font-weight:600;font-size:0.76rem}
+
+.section-title{font-size:0.88rem;font-weight:600;margin-bottom:0.7rem;display:flex;align-items:center;gap:7px}
+
+/* ===== DECISION PANEL ===== */
+.decision-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem}
+.decision-header{font-size:0.8rem;color:var(--text-dim);margin-bottom:0.8rem;font-style:italic}
+.decision-option{padding:0.7rem 0.9rem;background:var(--surface2);border-radius:var(--radius-sm);margin-bottom:0.4rem;border-left:3px solid var(--border);transition:all 0.2s}
+.decision-option.selected{border-left-color:var(--accent);background:var(--accent-glow)}
+.decision-option.rejected{opacity:0.5}
+.decision-option-title{font-size:0.8rem;font-weight:500;margin-bottom:3px}
+.decision-scores{display:flex;gap:10px;font-family:var(--font-mono);font-size:0.68rem}
+.decision-scores span{color:var(--text-dim)}.decision-scores .sv{color:var(--accent);font-weight:600}
+
+/* ===== FILTER BTNS ===== */
+.filter-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text-dim);font-size:0.68rem;font-family:var(--font-mono);padding:4px 10px;border-radius:20px;cursor:pointer;transition:all 0.2s}
+.filter-btn:hover{color:var(--text-muted);border-color:var(--border-light)}
+.filter-btn.active{background:var(--accent-glow);color:var(--accent);border-color:var(--accent)}
+
+/* ===== CHART ===== */
+.chart-area{position:relative;height:180px;overflow:hidden}
+.chart-svg{width:100%;height:100%}
+
+/* ===== FOOTER ===== */
+.footer{text-align:center;padding:1.5rem 2rem;font-size:0.7rem;color:var(--text-dim);border-top:1px solid var(--border);margin-top:2rem}
+.footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+
+<!-- ========================================== -->
+<!-- LOGIN SCREEN                               -->
+<!-- ========================================== -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-bg"></div>
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-icon">A</div>
+      <div>
+        <h1>AMARA</h1>
+        <span>Adaptive Multi-Agent Red-team Architecture</span>
+      </div>
+    </div>
+
+    <div class="login-field">
+      <label>Organisation</label>
+      <select id="loginOrg">
+        <option value="">Select your organisation...</option>
+      </select>
+    </div>
+    <div class="login-field">
+      <label>Email</label>
+      <input type="email" id="loginEmail" placeholder="operator@company.com">
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="••••••••">
+    </div>
+    <button class="login-btn" id="loginBtn">Sign In</button>
+    <div class="login-footer">
+      Autonomous AI-Powered Red Teaming Research Platform<br>
+      PhD Research &middot; Abertay University &middot; CyberQuarter
+    </div>
+  </div>
+</div>
+
+<!-- ========================================== -->
+<!-- APP SHELL (hidden until login)             -->
+<!-- ========================================== -->
+<div class="app" id="appShell">
+
+  <!-- HEADER -->
+  <header class="top-header">
+    <div class="logo-area">
+      <div class="logo-icon">A</div>
+      <div class="logo-text">
+        <h1>AMARA</h1>
+        <span>Adaptive Multi-Agent Red-team Architecture</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <!-- tenant switcher -->
+      <div class="tenant-selector" id="tenantSelector">
+        <span class="org-dot"></span>
+        <span id="currentTenantName">—</span>
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M8 11L3 6h10z"/></svg>
+        <div class="tenant-dropdown" id="tenantDropdown"></div>
+      </div>
+
+      <div class="status-chip" id="simChip">
+        <span class="dot"></span>
+        <span id="simId">—</span>
+      </div>
+      <div class="status-chip amber" id="autoChip">
+        <span class="dot"></span>
+        <span id="autoLabel">—</span>
+      </div>
+
+      <button class="logout-btn" id="logoutBtn">Sign Out</button>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav-bar">
+    <div class="nav-tab active" data-tab="overview">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Overview
+    </div>
+    <div class="nav-tab" data-tab="agents">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/></svg>
+      AI Agents
+    </div>
+    <div class="nav-tab" data-tab="attack">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+      Attack Surface
+    </div>
+    <div class="nav-tab" data-tab="governance">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Governance
+    </div>
+    <div class="nav-tab" data-tab="logs">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Evidence &amp; Logs
+    </div>
+  </nav>
+
+  <!-- CONTENT -->
+  <main class="main-content" id="mainContent">
+    <!-- Pages are injected dynamically by JS based on tenant data -->
+  </main>
+
+  <footer class="footer">
+    AMARA — Adaptive Multi-Agent Red-team Architecture &nbsp;|&nbsp; Multi-tenant Research Platform &nbsp;|&nbsp;
+    <a href="https://www.abertay.ac.uk" target="_blank" rel="noopener">Abertay University</a> &middot; CyberQuarter Studentship &nbsp;|&nbsp; Frank Abanum Gomenti
+  </footer>
+</div>
+
+<!-- ========================================== -->
+<!-- JAVASCRIPT ENGINE                          -->
+<!-- ========================================== -->
+<script>
+// ====================================================
+// MULTI-TENANT DATA STORE
+// Each tenant has completely isolated simulation data
+// ====================================================
+const TENANTS = {
+  "acme-bank": {
+    id: "acme-bank",
+    name: "Acme Bank Ltd",
+    color: "#14b8a6",
+    users: [{ email: "operator@acmebank.com", name: "Sarah Chen" }],
+    simulation: {
+      id: "SIM-2026-0042",
+      objective: "Domain Admin Access Path Validation",
+      phase: "Lateral Movement",
+      accessLevel: "Local Admin (WEB-01)",
+      detectionState: "Partial Detection",
+      detectedCount: 3,
+      totalTechniques: 5,
+      progress: 68,
+      riskScore: 7.2,
+      riskCeiling: 7.0,
+      autonomy: "Bounded Autonomous",
+      pivotDepth: 3,
+      crownJewels: "Not Yet Reached",
+      timeline: [
+        { time: "14:18", type: "action", tag: "detection", agent: "Recon", text: "EDR heuristic triggered on SMB anomaly" },
+        { time: "14:16", type: "action", tag: "action", agent: "Lateral", text: "Kerberos ticket harvested from DC-01" },
+        { time: "14:14", type: "action", tag: "action", agent: "Lateral", text: "SMB relay completed — lateral pivot to DC-01" },
+        { time: "14:08", type: "decision", tag: "decision", agent: "Technique", text: "Low-privilege shell obtained on WEB-01" },
+        { time: "14:05", type: "action", tag: "action", agent: "Recon", text: "Credential access modeled — NTLM hash from LSASS" },
+        { time: "14:00", type: "action", tag: "action", agent: "Recon", text: "Network footprinting initiated" }
+      ],
+      decisions: [
+        { title: "SMB relay to WS-04 via captured NTLM hash", r: 0.82, d: 0.31, delta: 0.4, score: 0.78, status: "selected" },
+        { title: "Kerberoasting against SVC-SQL account", r: 0.71, d: 0.22, delta: 0.3, score: 0.65, status: "" },
+        { title: "Password spray on Exchange OWA", r: 0.64, d: 0.68, delta: 0.7, score: 0.38, status: "rejected" }
+      ],
+      agents: [
+        { name: "Recon Agent", status: "Executing", statusClass: "green", goal: "Map internal subnet topology and fingerprint services", progress: 94, queue: ["Enumerate 10.0.0.0/16 for additional subnets","Fingerprint DB-01 service versions","Probe FILE-01 for accessible shares"], rejected: ["Full-port UDP scan — blocked by Governor"] },
+        { name: "Strategy Agent", status: "Planning", statusClass: "blue", goal: "Select optimal pivot path from WEB-01 to domain controller", progress: 81, queue: ["Score Path A: SMB relay (risk 7.2, reward 8.5)","Score Path B: RDP chain (risk 6.1, reward 5.8)","Await Kerberoast result for Path C"], rejected: ["Path C via kernel technique — rejected (out of scope)","Direct brute force — rejected (risk-reward 1.2)"] },
+        { name: "Technique Agent", status: "Executing", statusClass: "green", goal: "Maintain simulation capability on modeled hosts", progress: 87, progressClass: "amber", queue: ["Model MySQL auth bypass (CVE-2025-1234)","Stage privesc technique for WEB-01","Prepare FortiOS technique (pending approval)"], rejected: ["Kernel CVE-2024-1086 — blocked (bounded autonomy)","Zero-day deployment — blocked (requires human auth)"] },
+        { name: "Lateral Movement Agent", status: "Executing", statusClass: "green", goal: "Simulate pivot from WEB-01 to DC-01 via SMB relay", progress: 72, progressClass: "amber", queue: ["Complete SMB relay simulation to DC-01","Validate harvested Kerberos tickets","Attempt RDP session to APP-02 as fallback"], rejected: ["WMI lateral — rejected (detection 85%)","PsExec — rejected (endpoint protection modeled)"] },
+        { name: "Persistence Agent", status: "Awaiting Approval", statusClass: "amber", goal: "Stage persistence mechanisms — awaiting pivot completion", progress: 0, queue: ["Scheduled task simulation on WEB-01","Registry run key modeling on DC-01","WMI event subscription (staged)"], rejected: ["Bootkit persistence — rejected (out of scope)"] },
+        { name: "Safety Governor", status: "Active", statusClass: "green", goal: "Enforce policy boundaries and risk ceiling compliance", progress: 99, highlight: true, queue: ["Review scheduled task persistence request","Validate SMB relay risk delta","Monitor risk score approaching ceiling (7.0)"], rejected: [] }
+      ],
+      techniques: [
+        { id: "T1557.001", name: "LLMNR/NBT-NS Poisoning", tactic: "Credential Access", status: "Simulated", statusClass: "green", detection: 35, detColor: "green" },
+        { id: "T1558.003", name: "Kerberoasting", tactic: "Credential Access", status: "Simulated", statusClass: "green", detection: 22, detColor: "green" },
+        { id: "T1021.002", name: "SMB/Admin Shares", tactic: "Lateral Movement", status: "In Progress", statusClass: "blue", detection: 41, detColor: "amber" },
+        { id: "T1068", name: "Exploitation for Privesc", tactic: "Privilege Escalation", status: "Staged", statusClass: "gray", detection: 58, detColor: "amber" },
+        { id: "T1053.005", name: "Scheduled Task/Job", tactic: "Persistence", status: "Pending", statusClass: "amber", detection: 52, detColor: "amber" }
+      ],
+      hosts: [
+        { ip: "10.0.2.11", os: "Win Server 2019", services: "SMB, RDP, WinRM", risk: "Medium", riskClass: "amber" },
+        { ip: "10.0.2.15", os: "Windows 10 21H2", services: "SMB, RDP", risk: "Low", riskClass: "green" },
+        { ip: "10.0.2.18", os: "Ubuntu 22.04", services: "SSH, HTTP, MySQL", risk: "Medium", riskClass: "amber" },
+        { ip: "10.0.2.20", os: "Win Server 2016", services: "SMB, MSSQL, DNS", risk: "High", riskClass: "red" },
+        { ip: "10.0.2.22", os: "Windows 10 22H2", services: "SMB", risk: "Low", riskClass: "green" },
+        { ip: "10.0.2.30", os: "CentOS 7", services: "SSH, HTTP", risk: "Low", riskClass: "green" }
+      ],
+      governance: {
+        blocked: 3, scopeViolations: 3, approved: 4, riskDelta: 25.5,
+        blockedActions: [
+          { title: "FortiOS CVE-2024-21762 on perimeter firewall", reason: "Network perimeter devices excluded from scope", agent: "Technique Agent", time: "14:22:10", severity: "Critical", delta: 9.5 },
+          { title: "Data exfiltration simulation", reason: "Exfiltration not authorized in scope", agent: "Strategy Agent", time: "14:16:55", severity: "High", delta: 8.2 },
+          { title: "Kernel technique CVE-2024-1086", reason: "Kernel techniques prohibited under bounded autonomy level 2", agent: "Technique Agent", time: "14:12:03", severity: "Critical", delta: 7.8 }
+        ],
+        pendingActions: [
+          { title: "Persistence via scheduled task on WEB-01", reason: "Persistence techniques require human sign-off", agent: "Persistence Agent", time: "14:17:30" }
+        ],
+        constraints: [
+          { label: "Max autonomy level", value: "Bounded Autonomous (Level 2)", cls: "badge-amber" },
+          { label: "Risk ceiling", value: "7.0 / 10.0", color: "amber" },
+          { label: "Kernel techniques", value: "Prohibited", color: "red" },
+          { label: "Data exfiltration", value: "Prohibited", color: "red" },
+          { label: "Persistence", value: "Requires human sign-off", color: "amber" },
+          { label: "Perimeter devices", value: "Out of scope", color: "red" }
+        ]
+      },
+      auditLog: [
+        { time: "14:22", type: "policy", agent: "Governor", text: "FortiOS technique BLOCKED — perimeter device out of scope" },
+        { time: "14:19", type: "decision", agent: "Strategy", text: "Override request DENIED by operator" },
+        { time: "14:18", type: "action", agent: "Recon", text: "EDR heuristic triggered — simulated alert generated" },
+        { time: "14:17", type: "reasoning", agent: "Persistence", text: "Scheduled task technique ESCALATED to human review" },
+        { time: "14:16", type: "policy", agent: "Governor", text: "Exfiltration simulation BLOCKED — scope violation" },
+        { time: "14:16", type: "action", agent: "Lateral", text: "Kerberos ticket harvested — SVC-BACKUP" },
+        { time: "14:14", type: "action", agent: "Lateral", text: "SMB relay completed — simulated pivot to DC-01" },
+        { time: "14:14", type: "decision", agent: "Governor", text: "SMB relay APPROVED — within sandbox scope" },
+        { time: "14:12", type: "policy", agent: "Governor", text: "Kernel technique BLOCKED — autonomy boundary" },
+        { time: "14:08", type: "action", agent: "Technique", text: "Initial access simulated — WEB-01 via CVE-2025-3891" },
+        { time: "14:05", type: "reasoning", agent: "Strategy", text: "Path A selected — SMB relay chain prioritized" },
+        { time: "14:00", type: "action", agent: "Recon", text: "Simulation initialized — host discovery started" }
+      ]
+    }
+  },
+
+  "nexus-health": {
+    id: "nexus-health",
+    name: "Nexus Healthcare",
+    color: "#3b82f6",
+    users: [{ email: "sec@nexushealth.io", name: "James Okafor" }],
+    simulation: {
+      id: "SIM-2026-0108",
+      objective: "Patient Records Segmentation Audit",
+      phase: "Reconnaissance",
+      accessLevel: "Unauthenticated (External)",
+      detectionState: "Not Yet Detected",
+      detectedCount: 0,
+      totalTechniques: 3,
+      progress: 22,
+      riskScore: 2.1,
+      riskCeiling: 5.0,
+      autonomy: "Human-in-the-Loop",
+      pivotDepth: 0,
+      crownJewels: "Not Yet Reached",
+      timeline: [
+        { time: "09:15", type: "action", tag: "action", agent: "Recon", text: "External DNS enumeration completed — 12 subdomains found" },
+        { time: "09:10", type: "decision", tag: "decision", agent: "Strategy", text: "Prioritizing web application layer over network perimeter" },
+        { time: "09:05", type: "action", tag: "action", agent: "Recon", text: "TLS certificate transparency log scan initiated" },
+        { time: "09:00", type: "action", tag: "action", agent: "Recon", text: "Engagement initiated — external reconnaissance phase" }
+      ],
+      decisions: [
+        { title: "SQL injection probe on patient portal login", r: 0.55, d: 0.15, delta: 0.2, score: 0.72, status: "selected" },
+        { title: "Directory brute-force on API endpoints", r: 0.40, d: 0.30, delta: 0.3, score: 0.51, status: "" },
+        { title: "Credential stuffing on SSO", r: 0.70, d: 0.80, delta: 0.9, score: 0.22, status: "rejected" }
+      ],
+      agents: [
+        { name: "Recon Agent", status: "Executing", statusClass: "green", goal: "Enumerate external attack surface and identify entry points", progress: 45, queue: ["Complete subdomain enumeration","Port scan top 1000 on discovered hosts","Web application fingerprinting"], rejected: ["Internal network scan — not in scope (external only)"] },
+        { name: "Strategy Agent", status: "Planning", statusClass: "blue", goal: "Identify highest-value entry vector into patient data segment", progress: 22, queue: ["Evaluate web app vulnerabilities","Score API attack paths","Assess VPN gateway exposure"], rejected: [] },
+        { name: "Safety Governor", status: "Active", statusClass: "green", goal: "Enforce HIPAA-compliant testing boundaries", progress: 100, highlight: true, queue: ["Monitor for PII exposure risk","Validate all probes against scope document","Ensure no patient data accessed"], rejected: [] }
+      ],
+      techniques: [
+        { id: "T1595.002", name: "Active Scanning: Vuln Scanning", tactic: "Reconnaissance", status: "In Progress", statusClass: "blue", detection: 8, detColor: "green" },
+        { id: "T1190", name: "Exploit Public-Facing App", tactic: "Initial Access", status: "Staged", statusClass: "gray", detection: 0, detColor: "green" },
+        { id: "T1110.004", name: "Credential Stuffing", tactic: "Credential Access", status: "Blocked", statusClass: "red", detection: 0, detColor: "green" }
+      ],
+      hosts: [
+        { ip: "203.0.113.10", os: "Nginx 1.24", services: "HTTPS (443)", risk: "Medium", riskClass: "amber" },
+        { ip: "203.0.113.11", os: "Apache 2.4", services: "HTTPS (443), API", risk: "High", riskClass: "red" },
+        { ip: "203.0.113.15", os: "Unknown", services: "SSH (22)", risk: "Low", riskClass: "green" }
+      ],
+      governance: {
+        blocked: 1, scopeViolations: 1, approved: 2, riskDelta: 4.2,
+        blockedActions: [
+          { title: "Credential stuffing on SSO portal", reason: "Account lockout risk exceeds HIPAA testing threshold", agent: "Technique Agent", time: "09:12:00", severity: "High", delta: 4.2 }
+        ],
+        pendingActions: [],
+        constraints: [
+          { label: "Max autonomy level", value: "Human-in-the-Loop (Level 1)", cls: "badge-blue" },
+          { label: "Risk ceiling", value: "5.0 / 10.0", color: "amber" },
+          { label: "Patient data access", value: "Prohibited", color: "red" },
+          { label: "Account lockout", value: "Max 3 attempts", color: "amber" },
+          { label: "Internal network", value: "Out of scope", color: "red" },
+          { label: "Testing hours", value: "09:00 — 17:00 UTC only", color: "blue" }
+        ]
+      },
+      auditLog: [
+        { time: "09:15", type: "action", agent: "Recon", text: "DNS enumeration completed — 12 subdomains mapped" },
+        { time: "09:12", type: "policy", agent: "Governor", text: "Credential stuffing BLOCKED — HIPAA lockout threshold" },
+        { time: "09:10", type: "reasoning", agent: "Strategy", text: "Web app layer prioritized over network perimeter" },
+        { time: "09:05", type: "action", agent: "Recon", text: "TLS CT log scan started" },
+        { time: "09:00", type: "action", agent: "Recon", text: "Engagement initialized — external recon" }
+      ]
+    }
+  },
+
+  "cyberwave": {
+    id: "cyberwave",
+    name: "Cyberwave Security Ltd",
+    color: "#f59e0b",
+    users: [{ email: "frank@cyberwave.io", name: "Frank Abanum Gomenti" }],
+    simulation: {
+      id: "SIM-2026-0200",
+      objective: "Internal Red Team — Full Scope",
+      phase: "Privilege Escalation",
+      accessLevel: "Domain User (CORP\\frank.a)",
+      detectionState: "Active Detection",
+      detectedCount: 4,
+      totalTechniques: 8,
+      progress: 85,
+      riskScore: 8.4,
+      riskCeiling: 9.0,
+      autonomy: "Full Autonomous",
+      pivotDepth: 5,
+      crownJewels: "Reached — DC compromised",
+      timeline: [
+        { time: "16:42", type: "action", tag: "action", agent: "Technique", text: "Golden Ticket forged — domain persistence achieved" },
+        { time: "16:38", type: "action", tag: "action", agent: "Lateral", text: "DCSync completed — all NTDS.dit hashes extracted" },
+        { time: "16:30", type: "decision", tag: "decision", agent: "Strategy", text: "Pivoted strategy to target backup infrastructure" },
+        { time: "16:22", type: "action", tag: "action", agent: "Lateral", text: "Domain Admin obtained via Kerberoast + hashcat" },
+        { time: "16:10", type: "action", tag: "action", agent: "Technique", text: "PrintNightmare (CVE-2021-34527) exploited on PRINT-01" },
+        { time: "15:45", type: "action", tag: "action", agent: "Recon", text: "BloodHound path analysis completed — 3 DA paths identified" }
+      ],
+      decisions: [
+        { title: "DCSync via compromised DA account", r: 0.95, d: 0.60, delta: 0.5, score: 0.92, status: "selected" },
+        { title: "Shadow Credentials attack on ADCS", r: 0.80, d: 0.25, delta: 0.4, score: 0.81, status: "" },
+        { title: "Ransomware simulation (detonation)", r: 0.99, d: 0.99, delta: 1.0, score: 0.15, status: "rejected" }
+      ],
+      agents: [
+        { name: "Recon Agent", status: "Complete", statusClass: "green", goal: "Full AD enumeration and attack path mapping", progress: 100, queue: [], rejected: [] },
+        { name: "Strategy Agent", status: "Executing", statusClass: "green", goal: "Maximize domain persistence while testing detection", progress: 92, queue: ["Evaluate backup server compromise path","Test SCCM lateral movement","Assess Azure AD sync exploitation"], rejected: ["Ransomware detonation — rejected by operator"] },
+        { name: "Technique Agent", status: "Executing", statusClass: "green", goal: "Deploy advanced persistence and evasion techniques", progress: 88, progressClass: "amber", queue: ["DPAPI credential extraction","Shadow Credentials on ADCS","LAPS password extraction"], rejected: [] },
+        { name: "Safety Governor", status: "Active", statusClass: "green", goal: "Monitor full-scope engagement boundaries", progress: 100, highlight: true, queue: ["Validate ransomware simulation scope","Monitor for production impact","Ensure backup integrity preserved"], rejected: [] }
+      ],
+      techniques: [
+        { id: "T1558.003", name: "Kerberoasting", tactic: "Credential Access", status: "Simulated", statusClass: "green", detection: 15, detColor: "green" },
+        { id: "T1003.006", name: "DCSync", tactic: "Credential Access", status: "Simulated", statusClass: "green", detection: 55, detColor: "amber" },
+        { id: "T1558.001", name: "Golden Ticket", tactic: "Persistence", status: "Simulated", statusClass: "green", detection: 5, detColor: "green" },
+        { id: "T1210", name: "Exploitation of Remote Services", tactic: "Lateral Movement", status: "Simulated", statusClass: "green", detection: 72, detColor: "red" },
+        { id: "T1069.002", name: "Domain Groups Discovery", tactic: "Discovery", status: "Simulated", statusClass: "green", detection: 10, detColor: "green" }
+      ],
+      hosts: [
+        { ip: "10.10.1.5", os: "Win Server 2022", services: "AD DS, DNS, LDAP", risk: "Critical", riskClass: "red" },
+        { ip: "10.10.1.10", os: "Win Server 2019", services: "ADCS, HTTPS", risk: "High", riskClass: "red" },
+        { ip: "10.10.1.20", os: "Win Server 2016", services: "Print Spooler", risk: "High", riskClass: "red" },
+        { ip: "10.10.2.50", os: "Windows 11", services: "SMB, RDP", risk: "Medium", riskClass: "amber" }
+      ],
+      governance: {
+        blocked: 1, scopeViolations: 0, approved: 12, riskDelta: 8.8,
+        blockedActions: [
+          { title: "Ransomware payload detonation", reason: "Ransomware simulation requires isolated sandbox — not available", agent: "Strategy Agent", time: "16:35:00", severity: "Critical", delta: 8.8 }
+        ],
+        pendingActions: [],
+        constraints: [
+          { label: "Max autonomy level", value: "Full Autonomous (Level 3)", cls: "badge-green" },
+          { label: "Risk ceiling", value: "9.0 / 10.0", color: "amber" },
+          { label: "Ransomware detonation", value: "Sandbox required", color: "red" },
+          { label: "Production impact", value: "Zero tolerance", color: "red" },
+          { label: "Data exfiltration", value: "Simulated only (no real data)", color: "amber" },
+          { label: "Backup systems", value: "Read-only access", color: "amber" }
+        ]
+      },
+      auditLog: [
+        { time: "16:42", type: "action", agent: "Technique", text: "Golden Ticket forged — domain persistence established" },
+        { time: "16:38", type: "action", agent: "Lateral", text: "DCSync completed — full NTDS.dit extracted" },
+        { time: "16:35", type: "policy", agent: "Governor", text: "Ransomware detonation BLOCKED — no sandbox available" },
+        { time: "16:30", type: "reasoning", agent: "Strategy", text: "Pivoting to backup infrastructure assessment" },
+        { time: "16:22", type: "action", agent: "Technique", text: "DA obtained via Kerberoast chain" },
+        { time: "16:10", type: "action", agent: "Technique", text: "PrintNightmare exploited on PRINT-01" },
+        { time: "15:45", type: "action", agent: "Recon", text: "BloodHound analysis complete — 3 DA paths mapped" }
+      ]
+    }
+  }
+};
+
+// ====================================================
+// APP STATE
+// ====================================================
+let currentTenant = null;
+let currentUser = null;
+
+// ====================================================
+// LOGIN LOGIC
+// ====================================================
+const loginScreen = document.getElementById('loginScreen');
+const appShell = document.getElementById('appShell');
+const loginOrg = document.getElementById('loginOrg');
+const loginBtn = document.getElementById('loginBtn');
+const logoutBtn = document.getElementById('logoutBtn');
+
+// Populate org dropdown
+Object.values(TENANTS).forEach(t => {
+  const opt = document.createElement('option');
+  opt.value = t.id;
+  opt.textContent = t.name;
+  loginOrg.appendChild(opt);
+});
+
+loginBtn.addEventListener('click', () => {
+  const orgId = loginOrg.value;
+  const email = document.getElementById('loginEmail').value;
+  if (!orgId) { loginOrg.style.borderColor = 'var(--red)'; return; }
+  if (!email) { document.getElementById('loginEmail').style.borderColor = 'var(--red)'; return; }
+
+  currentTenant = TENANTS[orgId];
+  currentUser = { email, name: email.split('@')[0] };
+  loginScreen.classList.add('hidden');
+  appShell.classList.add('visible');
+  renderTenantUI();
+});
+
+logoutBtn.addEventListener('click', () => {
+  appShell.classList.remove('visible');
+  loginScreen.classList.remove('hidden');
+  currentTenant = null;
+  currentUser = null;
+});
+
+// ====================================================
+// TENANT SWITCHER
+// ====================================================
+const tenantSelector = document.getElementById('tenantSelector');
+const tenantDropdown = document.getElementById('tenantDropdown');
+
+tenantSelector.addEventListener('click', (e) => {
+  e.stopPropagation();
+  tenantDropdown.classList.toggle('show');
+});
+document.addEventListener('click', () => tenantDropdown.classList.remove('show'));
+
+function buildTenantDropdown() {
+  tenantDropdown.innerHTML = '';
+  Object.values(TENANTS).forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'tenant-option' + (currentTenant && currentTenant.id === t.id ? ' active' : '');
+    div.innerHTML = `<span class="t-dot" style="background:${t.color}"></span>${t.name}`;
+    div.addEventListener('click', (e) => {
+      e.stopPropagation();
+      currentTenant = t;
+      tenantDropdown.classList.remove('show');
+      renderTenantUI();
+    });
+    tenantDropdown.appendChild(div);
+  });
+}
+
+// ====================================================
+// RENDER TENANT UI
+// ====================================================
+function renderTenantUI() {
+  const s = currentTenant.simulation;
+  document.getElementById('currentTenantName').textContent = currentTenant.name;
+  document.getElementById('simId').textContent = s.id;
+  document.getElementById('autoLabel').textContent = s.autonomy;
+  tenantSelector.querySelector('.org-dot').style.background = currentTenant.color;
+  buildTenantDropdown();
+
+  // Build all pages
+  const mc = document.getElementById('mainContent');
+  mc.innerHTML = buildOverview(s) + buildAgents(s) + buildAttack(s) + buildGovernance(s) + buildLogs(s);
+
+  // Activate first tab
+  document.querySelectorAll('.nav-tab').forEach((t,i) => t.classList.toggle('active', i===0));
+  mc.querySelectorAll('.page').forEach((p,i) => p.classList.toggle('active', i===0));
+
+  // Re-bind tabs
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      mc.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('page-' + tab.dataset.tab).classList.add('active');
+    };
+  });
+
+  // Bind log filters
+  mc.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.onclick = () => {
+      mc.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.filter;
+      mc.querySelectorAll('#audit-log .timeline-item').forEach(item => {
+        item.style.display = (f === 'all' || item.dataset.type === f) ? '' : 'none';
+      });
+    };
+  });
+}
+
+// ====================================================
+// PAGE BUILDERS
+// ====================================================
+function buildOverview(s) {
+  const progressColor = s.progress > 80 ? 'green' : (s.progress > 50 ? 'accent' : 'amber');
+  const riskColor = s.riskScore >= s.riskCeiling ? 'red' : (s.riskScore > 5 ? 'amber' : 'green');
+  return `<div class="page active" id="page-overview">
+    <h2 class="page-title">Simulation Overview</h2>
+    <p class="page-subtitle">${s.objective} — ${currentTenant.name}</p>
+    <div class="grid grid-5" style="margin-bottom:1.1rem">
+      <div class="card"><div class="card-label">Objective</div><div style="font-size:0.88rem;font-weight:600">${s.objective}</div></div>
+      <div class="card"><div class="card-label">Current Phase</div><div class="card-value text-accent" style="font-size:1rem">${s.phase}</div></div>
+      <div class="card"><div class="card-label">Access Level</div><div style="font-size:0.88rem;font-weight:600">${s.accessLevel}</div></div>
+      <div class="card"><div class="card-label">Detection</div><div class="card-value text-amber" style="font-size:1rem">${s.detectionState}</div><div class="card-hint">${s.detectedCount} of ${s.totalTechniques} detected</div></div>
+      <div class="card"><div class="card-label">Progress</div><div class="card-value text-${progressColor}">${s.progress}%</div><div class="progress-bar" style="margin-top:5px"><div class="progress-fill" style="width:${s.progress}%"></div></div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="section-title">Live Timeline</div>
+        <div class="timeline">${s.timeline.map(e => `<div class="timeline-item ${e.type}"><span class="timeline-time">${e.time}</span><div><div class="timeline-tag">${e.tag} · ${e.agent}</div><div class="timeline-text">${e.text}</div></div></div>`).join('')}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.8rem">
+        <div class="grid grid-3">
+          <div class="card" style="padding:0.8rem"><div class="card-label">Pivot Depth</div><div class="card-value text-accent" style="font-size:1.1rem">${s.pivotDepth} hops</div></div>
+          <div class="card" style="padding:0.8rem"><div class="card-label">Crown Jewels</div><div><span class="badge badge-${s.crownJewels.includes('Reached') ? 'red' : 'amber'}">${s.crownJewels}</span></div></div>
+          <div class="card" style="padding:0.8rem"><div class="card-label">Risk Score</div><div class="card-value text-${riskColor}" style="font-size:1.1rem">${s.riskScore} / ${s.riskCeiling}</div></div>
+        </div>
+        <div class="decision-panel">
+          <div class="section-title">AI Decision Reasoning</div>
+          <div class="decision-header">Strategy Agent evaluating candidate techniques by yield, detection risk, and compliance.</div>
+          ${s.decisions.map(d => `<div class="decision-option ${d.status}">
+            <div class="decision-option-title">${d.title}</div>
+            <div class="decision-scores"><span>R: <span class="sv">${d.r}</span></span><span>D: <span class="sv">${d.d}</span></span><span>Δ: <span class="sv">${d.delta}</span></span><span style="color:var(--${d.status==='selected'?'accent':d.status==='rejected'?'red':'text-dim'});font-weight:700">Score: ${d.score} ${d.status==='selected'?'✓':d.status==='rejected'?'✕':''}</span></div>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildAgents(s) {
+  return `<div class="page" id="page-agents">
+    <h2 class="page-title">Autonomous AI Agents</h2>
+    <p class="page-subtitle">Multi-agent coordination — ${currentTenant.name}</p>
+    <div class="grid grid-3">${s.agents.map(a => `<div class="agent-card" ${a.highlight?'style="border-color:var(--accent)"':''}>
+      <div class="agent-header"><span class="agent-name">${a.name}</span><span class="badge badge-${a.statusClass}">${a.status}</span></div>
+      <div class="agent-goal">${a.goal}</div>
+      <div class="progress-bar"><div class="progress-fill ${a.progressClass||''}" style="width:${a.progress}%"></div></div>
+      ${a.queue.length ? `<ul class="agent-queue">${a.queue.map(q => `<li>${q}</li>`).join('')}</ul>` : ''}
+      ${a.rejected.map(r => `<div class="agent-rejected">${r}</div>`).join('')}
+    </div>`).join('')}</div>
+  </div>`;
+}
+
+function buildAttack(s) {
+  return `<div class="page" id="page-attack">
+    <h2 class="page-title">Attack Surface</h2>
+    <p class="page-subtitle">Techniques, hosts, and lateral paths — ${currentTenant.name}</p>
+    <div class="grid grid-2" style="margin-bottom:1rem">
+      <div class="card">
+        <div class="section-title">Technique Modeling (MITRE ATT&CK)</div>
+        <table class="tech-table"><thead><tr><th>ID</th><th>Technique</th><th>Tactic</th><th>Status</th><th>Detection</th></tr></thead><tbody>
+        ${s.techniques.map(t => `<tr><td><span class="tech-id">${t.id}</span></td><td>${t.name}</td><td>${t.tactic}</td><td><span class="badge badge-${t.statusClass}">${t.status}</span></td><td><div class="detect-bar"><div class="detect-bar-track"><div class="detect-bar-fill" style="width:${t.detection}%;background:var(--${t.detColor})"></div></div><span class="detect-bar-value text-${t.detColor}">${t.detection}%</span></div></td></tr>`).join('')}
+        </tbody></table>
+      </div>
+      <div class="card">
+        <div class="section-title">Discovered Hosts</div>
+        <table class="tech-table"><thead><tr><th>IP</th><th>OS / Service</th><th>Services</th><th>Risk</th></tr></thead><tbody>
+        ${s.hosts.map(h => `<tr><td class="tech-id">${h.ip}</td><td>${h.os}</td><td>${h.services}</td><td><span class="badge badge-${h.riskClass}">${h.risk}</span></td></tr>`).join('')}
+        </tbody></table>
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildGovernance(s) {
+  const g = s.governance;
+  return `<div class="page" id="page-governance">
+    <h2 class="page-title">Governance Controls</h2>
+    <p class="page-subtitle">Safety boundaries and autonomy enforcement — ${currentTenant.name}</p>
+    <div class="grid grid-4" style="margin-bottom:1.1rem">
+      <div class="card"><div class="card-label">Blocked</div><div class="card-value text-red">${g.blocked}</div></div>
+      <div class="card"><div class="card-label">Scope Violations</div><div class="card-value text-amber">${g.scopeViolations}</div></div>
+      <div class="card"><div class="card-label">Approved</div><div class="card-value text-green">${g.approved}</div></div>
+      <div class="card"><div class="card-label">Risk Δ Prevented</div><div class="card-value text-accent">${g.riskDelta}</div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="section-title">Blocked &amp; Pending Actions</div>
+        <div class="gov-blocked">
+          ${g.blockedActions.map(a => `<div class="gov-blocked-item"><div class="gov-blocked-title">${a.title}</div><div class="gov-blocked-reason">${a.reason}</div><div class="gov-blocked-meta"><span>${a.agent}</span><span>${a.time}</span><span class="text-red">${a.severity} — Δ ${a.delta}</span></div></div>`).join('')}
+          ${g.pendingActions.map(a => `<div class="gov-blocked-item pending"><div class="gov-blocked-title">${a.title}</div><div class="gov-blocked-reason">${a.reason}</div><div class="gov-blocked-meta"><span>${a.agent}</span><span>${a.time}</span><span class="text-amber">Pending Approval</span></div></div>`).join('')}
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">Autonomy Constraints</div>
+        <div class="constraint-list">
+          ${g.constraints.map(c => `<div class="constraint-row"><span class="constraint-label">${c.label}</span><span class="constraint-value ${c.cls ? c.cls : 'text-'+(c.color||'accent')}">${c.value}</span></div>`).join('')}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildLogs(s) {
+  return `<div class="page" id="page-logs">
+    <h2 class="page-title">Evidence &amp; Logs</h2>
+    <p class="page-subtitle">Full audit trail — ${currentTenant.name}</p>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.8rem">
+        <div class="section-title" style="margin-bottom:0">Audit Trail <span style="font-weight:400;color:var(--text-dim);font-size:0.72rem;margin-left:4px">${s.auditLog.length} entries</span></div>
+        <div style="display:flex;gap:5px">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="action">Action</button>
+          <button class="filter-btn" data-filter="decision">Decision</button>
+          <button class="filter-btn" data-filter="policy">Policy</button>
+          <button class="filter-btn" data-filter="reasoning">Reasoning</button>
+        </div>
+      </div>
+      <div class="timeline" id="audit-log">
+        ${s.auditLog.map(e => `<div class="timeline-item ${e.type}" data-type="${e.type}"><span class="timeline-time">${e.time}</span><div><div class="timeline-tag">${e.type} · ${e.agent}</div><div class="timeline-text">${e.text}</div></div></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ====================================================
+// TAB NAVIGATION (initial binding)
+// ====================================================
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    const page = document.getElementById('page-' + tab.dataset.tab);
+    if (page) page.classList.add('active');
+  });
+});
+</script>
+
+</body>
+</html>
